@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/GlitzyWorm/Kvitteria/compare/backend-v1.4.0...backend-v1.5.0) (2026-12-22)
+
+
+### Features
+
+* notify about new receipts and problems on the phone ([#27](https://github.com/GlitzyWorm/Kvitteria/issues/27)) ([e62c6a4](https://github.com/GlitzyWorm/Kvitteria/commit/e62c6a486d614925c81a760b4f3121db86e2899c))
+
 ## [1.4.0](https://github.com/GlitzyWorm/Kvitteria/compare/backend-v1.3.0...backend-v1.4.0) (2026-11-10)
 
 
