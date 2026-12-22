@@ -8,9 +8,11 @@ package dev.jelshoj.kvitteria.core.domain.session
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import java.time.Duration
 import java.time.Instant
+import java.util.Base64
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -54,5 +56,38 @@ class StoredSessionTest {
     @Test
     fun `carries the address it belongs to`() {
         assertThat(response(null, 3600, "You@Household.dk").email).isEqualTo("You@Household.dk")
+    }
+
+    private fun jwt(payload: String): String {
+        val encoder = Base64.getUrlEncoder().withoutPadding()
+        return "${encoder.encodeToString("""{"alg":"ES256"}""".toByteArray())}." +
+            "${encoder.encodeToString(payload.toByteArray())}.signature"
+    }
+
+    private fun withToken(token: String) = StoredSession(token, "refresh", now, "you@household.dk")
+
+    @Test
+    fun `the auth user id is the token's subject`() {
+        val token = jwt("""{"sub":"6f1c2a9e-0000-4000-8000-000000000001","email":"you@household.dk"}""")
+        assertThat(withToken(token).authUserId).isEqualTo("6f1c2a9e-0000-4000-8000-000000000001")
+    }
+
+    @Test
+    fun `a padded payload is read too`() {
+        val payload = Base64.getUrlEncoder().encodeToString("""{"sub":"ab"}""".toByteArray())
+        assertThat(withToken("h.$payload.s").authUserId).isEqualTo("ab")
+    }
+
+    @ParameterizedTest
+    @CsvSource("access", "a.b", "a.!!!.c", "a.e30.c")
+    fun `a token that isn't a readable jwt has none`(token: String) {
+        assertThat(withToken(token).authUserId).isNull()
+    }
+
+    @Test
+    fun `a payload that isn't json, or a subject that isn't text, has none`() {
+        assertThat(withToken(jwt("not json")).authUserId).isNull()
+        assertThat(withToken(jwt("""{"sub":42}""")).authUserId).isNull()
+        assertThat(withToken(jwt("""["sub"]""")).authUserId).isNull()
     }
 }

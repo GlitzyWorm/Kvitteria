@@ -18,6 +18,8 @@ import dev.jelshoj.kvitteria.feature.capture.domain.ImagePreparer
 import dev.jelshoj.kvitteria.feature.capture.domain.PendingCapture
 import dev.jelshoj.kvitteria.feature.capture.presentation.CaptureNotices
 import dev.jelshoj.kvitteria.feature.capture.presentation.toUiText
+import dev.jelshoj.kvitteria.feature.notifications.presentation.NotificationIntents
+import dev.jelshoj.kvitteria.navigation.PendingNotificationTarget
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import androidx.activity.SystemBarStyle
@@ -33,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private val preparer: ImagePreparer by inject()
     private val pending: PendingCapture by inject()
     private val notices: CaptureNotices by inject()
+    private val notificationTarget: PendingNotificationTarget by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -44,7 +47,10 @@ class MainActivity : AppCompatActivity() {
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         // Only a fresh start: a recreated activity was already handed this intent.
-        if (savedInstanceState == null) receiveShare(intent)
+        if (savedInstanceState == null) {
+            receiveShare(intent)
+            receiveNotificationTap(intent)
+        }
         setContent {
             KvitteriaTheme { KvitteriaRoot() }
         }
@@ -53,6 +59,13 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         receiveShare(intent)
+        receiveNotificationTap(intent)
+    }
+
+    /** A tapped notification. The gate runs first as usual, and the shell opens the target once a member is resolved. */
+    private fun receiveNotificationTap(intent: Intent?) {
+        val (target, authUserId) = NotificationIntents.read(intent) ?: return
+        notificationTarget.set(target, authUserId)
     }
 
     /**

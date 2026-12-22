@@ -325,3 +325,28 @@ member has that address. An admin invites that exact address under Settings, and
 
 **A build fails in `spotlessCheck`.** A Kotlin file is missing its MPL header. `./gradlew spotlessApply`
 adds it.
+
+### Notifications are late or never come
+
+The phone asks the server what's new. Nothing is pushed to it, so Android decides when the check runs:
+
+- **Up to fifteen minutes late is normal**, plus half a minute the server holds back so that nothing is missed.
+- **Longer when the phone is idle or the app is rarely opened.** Doze delays background work while the phone lies
+  still, and Android checks less often for apps you seldom use, down to about once a day. Opening the app, or tapping
+  one of its notifications, brings it back.
+- **Never, on some phones.** Several manufacturers add a battery saver of their own that stops background work
+  altogether.
+
+To exempt the app, open Android's settings for Kvitteria, find its battery usage and choose **Unrestricted**. The names
+vary between phones. Where the manufacturer has a separate list of apps that may start or run in the background,
+allow Kvitteria there too.
+
+If nothing comes at all, look at the switch under **Konto** first:
+
+- **It's off.** Each phone is turned on by itself, and signing out or changing server turns it off again.
+- **It says Android doesn't allow it.** Notifications are blocked for the app. The button there opens the right
+  settings page. *Nye kvitteringer* and *Problemer* can also be muted one by one on that page, and the switch doesn't
+  show that.
+- **It says the server is too old.** The server doesn't have the endpoint yet. [Upgrade](../README.md#upgrading) it.
+
+Turning it on never announces what's already there, only what arrives afterwards.

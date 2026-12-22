@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at https://mozilla.org/MPL/2.0/.
+-->
+<resources>
+    <string name="channel_receipts">Nye kvitteringer</string>
+    <string name="channel_receipts_description">Når en kvittering er gemt, og hvor meget der er at sortere.</string>
+    <string name="channel_problems">Problemer</string>
+    <string name="channel_problems_description">Når en kvittering ikke kunne læses, eller totalen ikke stemmer.</string>
+
+    <plurals name="receipt_body_to_sort">
+        <item quantity="one">%1$s · %2$d linje at sortere</item>
+        <item quantity="other">%1$s · %2$d linjer at sortere</item>
+    </plurals>
+    <string name="receipt_mismatch">Totalen på %1$s stemmer ikke</string>
+    <string name="failure_body">Kunne ikke læses</string>
+    <string name="failure_upload_label">Uploadet billede</string>
+    <string name="failure_mail_label">Mail uden emne</string>
+
+    <plurals name="summary_receipts">
+        <item quantity="one">%d ny kvittering</item>
+        <item quantity="other">%d nye kvitteringer</item>
+    </plurals>
+    <plurals name="summary_lines">
+        <item quantity="one">%d linje at sortere</item>
+        <item quantity="other">%d linjer at sortere</item>
+    </plurals>
+    <plurals name="summary_problems">
+        <item quantity="one">%d kvittering kræver opmærksomhed</item>
+        <item quantity="other">%d kvitteringer kræver opmærksomhed</item>
+    </plurals>
+
+    <string name="notifications_switch">Giv besked om nye kvitteringer</string>
+    <string name="notifications_note">Telefonen spørger serveren cirka hvert kvarter, så en besked kan komme lidt efter kvitteringen. Hver telefon slås til for sig.</string>
+    <string name="notifications_blocked">Android tillader ikke Kvitteria at vise notifikationer. Det ændres i appens indstillinger.</string>
+    <string name="notifications_open_settings">Åbn indstillinger</string>
+    <string name="notifications_server_too_old">Serveren er for gammel til notifikationer. Opdater den først.</string>
+    <string name="notifications_not_signed_in">Log ind igen for at slå notifikationer til.</string>
+</resources>

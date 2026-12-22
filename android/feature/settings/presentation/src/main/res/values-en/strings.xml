@@ -156,4 +156,5 @@
     <string name="mailbox_saved">Mailbox saved</string>
     <string name="mailbox_removed">Mailbox removed</string>
     <string name="members_summary_one">1 member</string>
+    <string name="notifications_section">Notifications</string>
 </resources>

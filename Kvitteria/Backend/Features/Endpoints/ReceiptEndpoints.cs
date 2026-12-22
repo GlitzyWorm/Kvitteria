@@ -31,6 +31,7 @@ static class ReceiptEndpoints
 			app.MapPipelineEndpoints();
 			app.MapInsightsEndpoints();
 			app.MapSystemEndpoints();
+			app.MapActivityEndpoints();
 		}
 
 		private void MapReceiptGroupEndpoints()

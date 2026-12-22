@@ -230,6 +230,7 @@ fun AccountRoot(
     onChangeServer: () -> Unit,
     onOpenLicenses: () -> Unit,
     onGate: () -> Unit,
+    notifications: @Composable () -> Unit = {},
     viewModel: AccountViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -251,6 +252,7 @@ fun AccountRoot(
         onAction = viewModel::onAction,
         onChangeServer = onChangeServer,
         onOpenLicenses = onOpenLicenses,
+        notifications = notifications,
     )
 }
 
@@ -329,6 +331,7 @@ fun AccountSection(
     onAction: (AccountAction) -> Unit,
     onChangeServer: () -> Unit,
     onOpenLicenses: () -> Unit,
+    notifications: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val appVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -398,6 +401,8 @@ fun AccountSection(
             )
             BasicText(stringResource(R.string.language_note), style = KvType.label.copy(color = KvColors.neutral500))
         }
+
+        Labelled(stringResource(R.string.notifications_section)) { notifications() }
 
         Labelled(stringResource(R.string.server_section)) {
             BasicText(state.serverAddress, style = KvType.mono)

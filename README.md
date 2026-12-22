@@ -322,6 +322,18 @@ It is a plain HTTP client of the backend, pointed at the same Caddy entrypoint a
 A release build refuses plain HTTP, so a physical device needs one of the two HTTPS [modes](#modes); a debug build on an
 emulator reaches a local stack at `http://10.0.2.2:8080`. Building it is covered in
 [docs/development.md](docs/development.md).
+
+### Notifications
+
+The app can tell you when a receipt has been stored, with its total and how many lines are left to sort, and when
+something needs a look: a mail or photo that couldn't be read, or a receipt whose total doesn't add up. Tapping one
+opens the place to deal with it.
+
+It's off until you turn it on, and each phone does that for itself, under **Konto** (*Account* in English) in the
+settings. The phone asks your own server about every fifteen minutes, so there's no push service in between and
+nothing about your receipts goes through anyone else. The price is that a notification can be late. If they're very
+late or never come, see [troubleshooting](docs/troubleshooting.md#notifications-are-late-or-never-come).
+
 ## Contributing
 
 `docker compose` in a checkout picks up `compose.override.yaml` automatically, which builds the

@@ -156,4 +156,5 @@
     <string name="mailbox_saved">Postkasse gemt</string>
     <string name="mailbox_removed">Postkasse fjernet</string>
     <string name="members_summary_one">1 medlem</string>
+    <string name="notifications_section">Notifikationer</string>
 </resources>

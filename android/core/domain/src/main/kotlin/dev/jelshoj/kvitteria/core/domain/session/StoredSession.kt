@@ -8,6 +8,10 @@ package dev.jelshoj.kvitteria.core.domain.session
 
 import java.time.Duration
 import java.time.Instant
+import java.util.Base64
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 /**
  * The part of a GoTrue session worth keeping between launches.
@@ -25,12 +29,31 @@ data class StoredSession(
     fun isExpiring(now: Instant, skew: Duration = REFRESH_SKEW): Boolean =
         Duration.between(now, expiresAt) <= skew
 
+    /**
+     * The identity provider's id for this account, the access token's `sub`. Read from the token rather than
+     * stored beside it, so sessions saved before it mattered have it too, and a refresh can't change it. Null
+     * for a token that isn't a readable JWT. The signature isn't checked: the server does that.
+     */
+    val authUserId: String? get() = subjectOf(accessToken)
+
     companion object {
         /**
          * How early a token counts as spent. A request starting inside this window would very likely
          * arrive after expiry, and a proactive refresh is cheaper than a 401 and a retry.
          */
         val REFRESH_SKEW: Duration = Duration.ofSeconds(60)
+
+        private fun subjectOf(jwt: String): String? {
+            val payload = jwt.split('.').takeIf { it.size == 3 }?.get(1) ?: return null
+            return try {
+                val json = String(Base64.getUrlDecoder().decode(payload.trimEnd('=')), Charsets.UTF_8)
+                val sub = Json.parseToJsonElement(json).jsonObject["sub"] as? JsonPrimitive
+                sub?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
+            } catch (_: IllegalArgumentException) {
+                // Not base64url, or not JSON, which kotlinx reports as a subclass of this.
+                null
+            }
+        }
 
         /**
          * Builds a session from a GoTrue token response. [expiresAt] wins because it comes from the

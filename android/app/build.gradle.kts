@@ -59,6 +59,9 @@ dependencies {
     implementation(project(":feature:capture:domain"))
     implementation(project(":feature:capture:data"))
     implementation(project(":feature:capture:presentation"))
+    implementation(project(":feature:notifications:domain"))
+    implementation(project(":feature:notifications:data"))
+    implementation(project(":feature:notifications:presentation"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -69,4 +72,6 @@ dependencies {
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.koin.androidx.workmanager)
 }

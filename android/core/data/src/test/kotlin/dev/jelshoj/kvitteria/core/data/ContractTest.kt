@@ -46,6 +46,9 @@ import dev.jelshoj.kvitteria.core.data.update.UpdateStatusDto
 import dev.jelshoj.kvitteria.core.data.work.FailedCountDto
 import dev.jelshoj.kvitteria.core.data.work.UnassignedLineCountDto
 import dev.jelshoj.kvitteria.feature.capture.data.ReceiptUploadDto
+import dev.jelshoj.kvitteria.feature.notifications.data.ActivityDto
+import dev.jelshoj.kvitteria.feature.notifications.data.ActivityFailureDto
+import dev.jelshoj.kvitteria.feature.notifications.data.ActivityReceiptDto
 import dev.jelshoj.kvitteria.feature.pipeline.data.MailboxActivityDto
 import dev.jelshoj.kvitteria.feature.pipeline.data.MailboxHealthDto
 import dev.jelshoj.kvitteria.feature.pipeline.data.PipelineStatusDto
@@ -145,6 +148,9 @@ class ContractTest {
         Model("MemberPermissionsDto", MemberPermissionsDto.serializer()),
         sent("PutMemberPermissionsDto", PutMemberPermissionsDto.serializer()),
         Model("ReceiptUploadDto", ReceiptUploadDto.serializer()),
+        Model("ActivityDto", ActivityDto.serializer()),
+        Model("ActivityReceiptDto", ActivityReceiptDto.serializer()),
+        Model("ActivityFailureDto", ActivityFailureDto.serializer()),
     )
 
     private val schemas: JsonObject by lazy {
