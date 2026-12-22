@@ -228,6 +228,8 @@ namespace Backend.Migrations
 
                     b.HasIndex("AppUserId");
 
+                    b.HasIndex("FailedAt");
+
                     b.HasIndex("ImageId")
                         .IsUnique();
 
@@ -435,6 +437,8 @@ namespace Backend.Migrations
                     b.HasIndex("AcceptedById");
 
                     b.HasIndex("AppUserId");
+
+                    b.HasIndex("CreatedAt");
 
                     b.HasIndex("ImageId")
                         .IsUnique();

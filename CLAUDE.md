@@ -144,7 +144,7 @@ reorder guard, paging validation, the HTML-to-text converter, the user-provision
 effective permissions and the last-admin guard, permission-name parsing, the auth options rules,
 mailbox write validation, the mailbox secret round-trip, the rate-limit partition key and trusted private ranges, the Danish month helpers and `MonthKey`, the
 spending, category, price and meal-day rollups, receipt-search parsing, release selection and the update
-status decisions, the JPEG header reader and image budget, the Danish day range, the no-receipt sentinel, the reconciliation states, Danish amounts, the printed purchase date, the chain match, the row mapper and the extraction schema. Run it from `Kvitteria`:
+status decisions, the JPEG header reader and image budget, the Danish day range, the no-receipt sentinel, the reconciliation states, Danish amounts, the printed purchase date, the chain match, the row mapper, the extraction schema and the activity cursor. Run it from `Kvitteria`:
 
 ```bash
 dotnet test Backend.Tests/Backend.Tests.csproj
@@ -645,6 +645,30 @@ also matches names, so `1000` finds `REMA 1000`, on purpose. `ILIKE` on `Ø`/`Å
 testing by hand from a Windows shell, percent-encode the UTF-8 bytes (`f%C3%B8tex`): a non-ASCII argument can reach
 `curl` in the console code page and look like a search that finds nothing.
 
+## Activity and notifications
+
+`GET /api/activity?since=` (`Features/Endpoints/ActivityEndpoints.cs`) answers what the pipeline produced since a
+cursor: receipts stored, intakes failed and still failed, and the household's unassigned line total. It exists for
+the app's notification check, and is shaped so a push path could later call the same query. It is an ungated read,
+and the server keeps nothing per device, so it can't tell how many phones are listening.
+
+**The cursor is one trailing timestamp.** `ActivityCursor` (`Features/Activity`) is `v1.` plus UTC ticks, parsed
+strictly (400 otherwise). A request computes `Bound(now)`, the present truncated to microseconds less a **30 s
+margin**, selects `since < stamp ≤ bound` and returns the bound as the next cursor. Both stamps,
+`Receipt.CreatedAt` and `ReceiptIntake.FailedAt`, come from the server's clock, which is why one value serves both,
+and the half-open range on a single value needs no `Id` tie-breaker. The margin covers a row stamped before a request
+and committed after it: `CreatedAt` is set before the ingestion transaction commits. Truncation matters because
+Postgres stores microseconds, so a bound with finer ticks would disagree with the stored row about `≤`. Without
+`since` the answer is a cursor and nothing else, so switching notifications on never announces the backlog.
+
+**Standing failures fall out of the stamps.** The filter is `Status == Failed` within the range: a successful retry or
+a dismissal leaves no failed row, a second failure gets a new `FailedAt`, and a retry refused by a full queue restores
+the original `FailedAt` (`RestoreFailedAsync`), which is already behind the cursor.
+
+Each list is the newest 20 with an omitted count, and the cursor still passes the rest, so a phone off for a month
+gets one grouped notification and never pages. Reconciliation is classified in memory for those 20, with the
+tolerance read once. Both stamps are indexed (`ActivityIndexes`).
+
 ## Updates
 
 `scripts/update.sh` is the one implementation of an update; the console, the app and a later web interface
@@ -713,7 +737,7 @@ core/domain          shared models, Result, repository interfaces
 core/data            Ktor, session, shared repositories, money and date serializers
 core/presentation    UiText, formatting, pickers, Loader, screen states
 core/design-system   tokens, theme, components, fonts
-feature/{auth,sort,pipeline,settings,capture}/{domain,data,presentation}
+feature/{auth,sort,pipeline,settings,capture,notifications}/{domain,data,presentation}
 feature/{overview,receipts,insights}/presentation
 ```
 
@@ -904,6 +928,43 @@ server's `detail` are never translated.
   so neither feature depends on capture. `CaptureNotices` carries the outcome to the shell's toast, because
   adding starts on one screen and is confirmed on another. `adb shell am start -a SEND` can't grant a
   MediaStore read, so a by-hand share check goes through the Files app's share sheet.
+
+### Notifications
+
+`feature/notifications` polls `GET /api/activity` (see [Activity and notifications](#activity-and-notifications)) from
+one unique periodic WorkManager job, `activity-check`, every 15 minutes with a network. WorkManager keeps it across
+reboots, so there is no boot receiver. Koin builds the worker, which is why the manifest removes WorkManager's own
+initializer: left in, it would win and fail to construct `ActivityCheckWorker`.
+
+- **Read, post, then save the cursor**, in `ActivityCheck`. The tag and id of a notification derive from the receipt or
+  intake id, so dying between post and save reposts the same ones and replaces them. Saving first would lose them
+  instead. A network failure, a 429 or a 5xx retries with the cursor untouched; a 401, a 404 or anything else ends quietly; a
+  403 switches notifications off.
+- **The stored binding is the switch.** `NotificationBinding` holds the cursor with the server address and auth user
+  id it belongs to, and its presence means enabled. A check for another server or account does nothing. The binding is
+  read again after the request, so a sign-out in the meantime posts nothing.
+- **`session.member` is null in a process WorkManager started**, because only the gate resolves it. The account comes
+  from the token's `sub` through `StoredSession.authUserId`.
+- **`NotificationLifecycle` is the one place that stops it.** `KvitteriaApp` runs it for the life of the process. It
+  watches the session, the address and `GateRejections`, and calls `disable(forget = true)`, which cancels the work,
+  drops the binding and clears what is posted. No screen has to remember. It reacts only to a change *from* a known
+  value, since the flows start at null in every process. Turning the switch off uses `forget = false` and leaves posted
+  notifications alone.
+- **A tap waits like a share does.** `MainActivity` puts the target and the account it was posted for in
+  `PendingNotificationTarget`, and `MainShell` takes it once a member is resolved. A tap for another account is
+  dropped. Two things there are easy to undo: `KvitteriaRoot` closes whatever sits above `MainRoute`, because the shell
+  isn't composed while Settings covers it, and the shell's effect is keyed on the member as well as the target, because
+  after process death the restored shell composes before the gate has resolved anyone.
+- **Konto gets the switch through a slot** that `KvitteriaRoot` fills, so `feature/settings` doesn't depend on this
+  feature.
+- **`NotificationPlanner` is pure** and decides channel, text, grouping and target. An unreconciled receipt goes to
+  `problems` only.
+
+To force a check, read the job id from `adb shell dumpsys jobscheduler dev.jelshoj.kvitteria` (it changes on every run) and
+use WorkManager's namespace, which API 34 and up needs: `adb shell cmd jobscheduler run -f -n
+androidx.work.systemjobscheduler dev.jelshoj.kvitteria <id>`. WorkManager itself skips a periodic run that comes before its
+interval has passed ("executed before schedule" in logcat), and `-f` doesn't change that. On an emulator, move the clock
+instead of waiting: `settings put global auto_time 0`, then `cmd alarm set-time <epoch ms>`.
 
 ### Tests
 

@@ -24,4 +24,6 @@ dependencies {
     testImplementation(project(":feature:pipeline:data"))
     testImplementation(project(":feature:settings:data"))
     testImplementation(project(":feature:capture:data"))
+    testImplementation(project(":feature:notifications:data"))
+    testImplementation(project(":feature:notifications:domain"))
 }

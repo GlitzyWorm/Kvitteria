@@ -121,6 +121,9 @@ public sealed class KvitteriaDbContext(DbContextOptions<KvitteriaDbContext> opti
 			// Serves the duplicate check at ingestion.
 			entity.HasIndex(e => new { e.MerchantId, e.GrandTotal, e.PurchaseDate });
 
+			// GET /activity reads receipts stored in a range of this.
+			entity.HasIndex(e => e.CreatedAt);
+
 			entity.HasMany(r => r.ReceiptLines)
 			      .WithOne(rl => rl.Receipt)
 			      .HasForeignKey(rl => rl.ReceiptId)
@@ -307,6 +310,9 @@ public sealed class KvitteriaDbContext(DbContextOptions<KvitteriaDbContext> opti
 
 			// Recovery and the status counts both read by stage.
 			entity.HasIndex(e => e.Status);
+
+			// GET /activity reads failures in a range of this.
+			entity.HasIndex(e => e.FailedAt);
 
 			entity.HasOne(e => e.Mailbox)
 			      .WithMany()

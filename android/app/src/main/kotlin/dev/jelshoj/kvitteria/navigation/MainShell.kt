@@ -43,6 +43,7 @@ import dev.jelshoj.kvitteria.feature.capture.presentation.R as CaptureR
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import dev.jelshoj.kvitteria.feature.insights.presentation.InsightsRoute
+import dev.jelshoj.kvitteria.feature.notifications.domain.NotificationTarget
 import dev.jelshoj.kvitteria.feature.insights.presentation.insightsEntries
 import dev.jelshoj.kvitteria.feature.overview.presentation.OverviewRoute
 import dev.jelshoj.kvitteria.feature.overview.presentation.overviewEntries
@@ -63,8 +64,11 @@ class MainShellViewModel(
     val counts: WorkCounts,
     val pending: PendingCapture,
     val notices: CaptureNotices,
+    val notificationTarget: PendingNotificationTarget,
     private val sessions: SessionManager,
 ) : ViewModel() {
+    val member = sessions.member
+
     fun refresh() {
         viewModelScope.launch { counts.refresh() }
     }
@@ -83,6 +87,12 @@ class MainShellViewModel(
         notices.post(UiText.StringResource(CaptureR.string.capture_no_permission))
         return false
     }
+
+    /** Where a tapped notification leads, once a member is resolved, and only for the account it was posted for. */
+    fun takeNotificationTarget(): NotificationTarget? {
+        if (sessions.member.value == null) return null
+        return notificationTarget.consume(sessions.session.value?.authUserId)
+    }
 }
 
 @Composable
@@ -94,6 +104,8 @@ fun MainShell(
     val unassigned by viewModel.counts.unassignedLines.collectAsStateWithLifecycle()
     val failed by viewModel.counts.failedMail.collectAsStateWithLifecycle()
     val sharedWaiting by viewModel.pending.awaitingShell.collectAsStateWithLifecycle()
+    val tapped by viewModel.notificationTarget.pending.collectAsStateWithLifecycle()
+    val member by viewModel.member.collectAsStateWithLifecycle()
     val toast = rememberKvToastState()
     val context = LocalContext.current
 
@@ -106,6 +118,18 @@ fun MainShell(
     val addReceipt: @Composable () -> Unit = { AddReceiptButton(onOpenConfirm = { navigation.push(ConfirmCaptureRoute) }) }
 
     val openReceipt: (String) -> Unit = { id -> navigation.pushOn(ReceiptsRoute, ReceiptDetailRoute(id)) }
+
+    // Keyed on the member too: after process death the restored shell composes before the gate has resolved anyone.
+    LaunchedEffect(tapped, member == null) {
+        if (tapped == null) return@LaunchedEffect
+        when (val target = viewModel.takeNotificationTarget()) {
+            NotificationTarget.Sort -> navigation.selectTab(SortRoute)
+            is NotificationTarget.Receipt -> openReceipt(target.id)
+            NotificationTarget.Failures -> navigation.selectTab(PipelineRoute)
+            NotificationTarget.Receipts -> navigation.selectTab(ReceiptsRoute)
+            null -> Unit
+        }
+    }
     val entries = entryProvider<NavKey> {
         overviewEntries(
             onOpenSettings = onOpenSettings,

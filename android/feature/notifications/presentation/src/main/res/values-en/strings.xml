@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at https://mozilla.org/MPL/2.0/.
+-->
+<resources>
+    <string name="channel_receipts">New receipts</string>
+    <string name="channel_receipts_description">When a receipt is stored, and how much of it is left to sort.</string>
+    <string name="channel_problems">Problems</string>
+    <string name="channel_problems_description">When a receipt couldn\'t be read, or its total doesn\'t add up.</string>
+
+    <plurals name="receipt_body_to_sort">
+        <item quantity="one">%1$s · %2$d line to sort</item>
+        <item quantity="other">%1$s · %2$d lines to sort</item>
+    </plurals>
+    <string name="receipt_mismatch">The total of %1$s doesn\'t add up</string>
+    <string name="failure_body">Couldn\'t be read</string>
+    <string name="failure_upload_label">Uploaded image</string>
+    <string name="failure_mail_label">Mail without a subject</string>
+
+    <plurals name="summary_receipts">
+        <item quantity="one">%d new receipt</item>
+        <item quantity="other">%d new receipts</item>
+    </plurals>
+    <plurals name="summary_lines">
+        <item quantity="one">%d line to sort</item>
+        <item quantity="other">%d lines to sort</item>
+    </plurals>
+    <plurals name="summary_problems">
+        <item quantity="one">%d receipt needs attention</item>
+        <item quantity="other">%d receipts need attention</item>
+    </plurals>
+
+    <string name="notifications_switch">Notify me about new receipts</string>
+    <string name="notifications_note">The phone asks the server about every 15 minutes, so a notification can come a little after the receipt. Each phone is switched on by itself.</string>
+    <string name="notifications_blocked">Android doesn\'t allow Kvitteria to show notifications. That\'s changed in the app\'s settings.</string>
+    <string name="notifications_open_settings">Open settings</string>
+    <string name="notifications_server_too_old">The server is too old for notifications. Update it first.</string>
+    <string name="notifications_not_signed_in">Sign in again to turn notifications on.</string>
+</resources>

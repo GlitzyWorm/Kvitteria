@@ -6,6 +6,7 @@
 
 package dev.jelshoj.kvitteria.feature.settings.presentation
 
+import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import dev.jelshoj.kvitteria.feature.settings.presentation.account.AccountViewModel
@@ -27,6 +28,8 @@ fun EntryProviderScope<NavKey>.settingsEntries(
     onBack: () -> Unit,
     onChangeServer: () -> Unit,
     onGate: () -> Unit,
+    /** Konto's notifications switch, filled by the app so this feature doesn't depend on notifications. */
+    notifications: @Composable () -> Unit = {},
 ) {
     entry<SettingsRoute> {
         SettingsRoot(
@@ -34,6 +37,7 @@ fun EntryProviderScope<NavKey>.settingsEntries(
             onChangeServer = onChangeServer,
             onOpenLicenses = { onPush(LicensesRoute) },
             onGate = onGate,
+            notifications = notifications,
         )
     }
     entry<LicensesRoute> { LicensesRoot(onBack = onBack) }
