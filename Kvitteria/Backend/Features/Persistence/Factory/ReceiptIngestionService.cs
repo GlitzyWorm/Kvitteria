@@ -33,12 +33,13 @@ public sealed class ReceiptIngestionService(
 		                       ?? throw new InvalidOperationException(
 			                       $"The recorded intake for '{record.Label}' no longer exists; it was already resolved.");
 
-		Guid merchantId = await ResolveMerchantIdAsync(extracted.Merchant, ct);
+		Merchant merchant = await Merchants.ResolveAsync(dbContext, extracted.Merchant, ct);
+		bool isNewMerchant = dbContext.Entry(merchant).State == EntityState.Added;
 
 		// record.Date is the mail's date, or an upload's capture time and otherwise its upload time.
 		DateTime purchaseDate = PurchaseDate.Resolve(extracted.PurchaseDate, record.Date, logger, record.Label);
 
-		Guid? possibleDuplicateOfId = await FindPossibleDuplicateAsync(merchantId, extracted.GrandTotal, purchaseDate, ct);
+		Guid? possibleDuplicateOfId = await FindPossibleDuplicateAsync(merchant.Id, extracted.GrandTotal, purchaseDate, ct);
 
 		if (possibleDuplicateOfId is not null)
 		{
@@ -48,7 +49,7 @@ public sealed class ReceiptIngestionService(
 		}
 
 		var receipt = new Receipt {
-			MerchantId = merchantId,
+			MerchantId = merchant.Id,
 			PurchaseDate = purchaseDate,
 			GrandTotal = extracted.GrandTotal,
 			PantTotal = extracted.PantTotal,
@@ -86,6 +87,9 @@ public sealed class ReceiptIngestionService(
 		await dbContext.SaveChangesAsync(ct);
 		await transaction.CommitAsync(ct);
 
+		if (isNewMerchant)
+			logger.LogInformation("Registered new merchant '{Merchant}'.", merchant.Name);
+
 		return receipt;
 	}
 
@@ -107,24 +111,5 @@ public sealed class ReceiptIngestionService(
 		                      .ThenBy(r => r.Id)
 		                      .Select(r => (Guid?)r.Id)
 		                      .FirstOrDefaultAsync(ct);
-	}
-
-	private async Task<Guid> ResolveMerchantIdAsync(string merchantName, CancellationToken ct)
-	{
-		Guid existingId = await dbContext.Merchants
-		                                 .Where(m => m.Name == merchantName)
-		                                 .Select(m => m.Id)
-		                                 .FirstOrDefaultAsync(ct);
-
-		if (existingId != Guid.Empty)
-			return existingId;
-
-		var merchant = new Merchant { Name = merchantName };
-		dbContext.Merchants.Add(merchant);
-		await dbContext.SaveChangesAsync(ct);
-
-		logger.LogInformation("Registered new merchant '{Merchant}'.", merchantName);
-
-		return merchant.Id;
 	}
 }

@@ -18,6 +18,7 @@ import dev.jelshoj.kvitteria.core.data.session.FakeServerSettings
 import dev.jelshoj.kvitteria.core.domain.ApiError
 import dev.jelshoj.kvitteria.core.domain.DataError
 import dev.jelshoj.kvitteria.core.domain.Result
+import dev.jelshoj.kvitteria.core.domain.receipt.Merchant
 import dev.jelshoj.kvitteria.core.domain.receipt.ReconciliationState
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
@@ -160,8 +161,52 @@ class KtorReceiptRepositoryTest {
         repository.correctTotals("r1", null, BigDecimal("5.00"))
 
         assertThat(requests.single().method).isEqualTo(HttpMethod.Patch)
-        assertThat(String(requests.single().body.toByteArray())).isEqualTo("""{"grandTotal":null,"pantTotal":5.00}""")
+        assertThat(String(requests.single().body.toByteArray())).isEqualTo("""{"grandTotal":null,"pantTotal":5.00,"merchant":null}""")
         assertThat(repository.peek("r1")).isNotNull()
+    }
+
+    @Test
+    fun `correcting the store sends only the name and keeps the receipt the server answered`() = runTest {
+        val repository = repository { request ->
+            val stored = if (request.method == HttpMethod.Patch) receiptJson else receiptJson.replace("Netto", "NETT0 VESTERBRO")
+            respond(stored, HttpStatusCode.OK, json)
+        }
+        repository.receipt("r1")
+
+        val result = repository.correctMerchant("r1", "netto")
+
+        assertThat(requests.last().method).isEqualTo(HttpMethod.Patch)
+        assertThat(requests.last().url.fullPath).isEqualTo("/api/receipts/r1")
+        assertThat(String(requests.last().body.toByteArray())).isEqualTo("""{"grandTotal":null,"pantTotal":null,"merchant":"netto"}""")
+        assertThat((result as Result.Success).data.merchant).isEqualTo("Netto")
+        assertThat(repository.peek("r1")?.merchant).isEqualTo("Netto")
+    }
+
+    @Test
+    fun `a store correction answered 409 keeps the old store`() = runTest {
+        val repository = repository { request ->
+            if (request.method == HttpMethod.Patch) {
+                respond("""{"status":409,"detail":"Try again."}""", HttpStatusCode.Conflict, problem)
+            } else {
+                respond(receiptJson, HttpStatusCode.OK, json)
+            }
+        }
+        repository.receipt("r1")
+
+        val result = repository.correctMerchant("r1", "Bilka")
+
+        assertThat(result).isEqualTo(Result.Error(ApiError(DataError.Network.CONFLICT, "Try again.")))
+        assertThat(repository.peek("r1")?.merchant).isEqualTo("Netto")
+    }
+
+    @Test
+    fun `the stores keep the server's order`() = runTest {
+        val result = repository {
+            respond("""[{"id":"m2","name":"Netto"},{"id":"m1","name":"Bilka"}]""", HttpStatusCode.OK, json)
+        }.merchants()
+
+        assertThat(result).isEqualTo(Result.Success(listOf(Merchant("m2", "Netto"), Merchant("m1", "Bilka"))))
+        assertThat(requests.single().url.fullPath).isEqualTo("/api/merchants")
     }
 
     @Test

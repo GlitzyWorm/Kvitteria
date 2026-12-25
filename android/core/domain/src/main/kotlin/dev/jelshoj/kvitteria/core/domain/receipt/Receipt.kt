@@ -76,6 +76,12 @@ data class Receipt(
         get() = grandTotal - lines.fold(BigDecimal.ZERO) { sum, line -> sum + line.lineTotal } - pantTotal
 }
 
+/** A store the household has receipts from. */
+data class Merchant(
+    val id: String,
+    val name: String,
+)
+
 data class Page<T>(
     val items: List<T>,
     val page: Int,
@@ -124,6 +130,15 @@ interface ReceiptRepository {
         grandTotal: BigDecimal?,
         pantTotal: BigDecimal?,
     ): Result<Receipt, ApiError>
+
+    /**
+     * Moves the receipt to the store with that name, which the server creates if it's new. Answers the receipt as
+     * it now reads, which can carry an existing store's spelling.
+     */
+    suspend fun correctMerchant(receiptId: String, name: String): Result<Receipt, ApiError>
+
+    /** The stores that have a receipt, most used first. */
+    suspend fun merchants(): Result<List<Merchant>, ApiError>
 
     suspend fun addLine(receiptId: String, line: NewLine): Result<ReceiptLine, ApiError>
 

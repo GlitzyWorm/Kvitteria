@@ -16,6 +16,7 @@ import dev.jelshoj.kvitteria.core.domain.WorkCounts
 import dev.jelshoj.kvitteria.core.domain.member.MemberRepository
 import dev.jelshoj.kvitteria.core.domain.member.Permission
 import dev.jelshoj.kvitteria.core.domain.receipt.LineCorrection
+import dev.jelshoj.kvitteria.core.domain.receipt.Merchant
 import dev.jelshoj.kvitteria.core.domain.receipt.NewLine
 import dev.jelshoj.kvitteria.core.domain.receipt.Receipt
 import dev.jelshoj.kvitteria.core.domain.receipt.ReceiptLine
@@ -30,6 +31,7 @@ import dev.jelshoj.kvitteria.core.presentation.UiText
 import dev.jelshoj.kvitteria.core.presentation.refreshIfForbidden
 import dev.jelshoj.kvitteria.core.presentation.toUiText
 import java.math.BigDecimal
+import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -77,6 +79,14 @@ data class AcceptDialog(
     val error: UiText? = null,
 )
 
+/** The store picker. A failed load only changes what an empty list says: a name can be typed regardless. */
+data class StorePicker(
+    val query: String = "",
+    val stores: List<Merchant> = emptyList(),
+    val isLoading: Boolean = true,
+    val loadFailed: Boolean = false,
+)
+
 /** The receipt's image, fetched only for a receipt that has one. */
 sealed interface ReceiptImage {
     data object None : ReceiptImage
@@ -97,6 +107,7 @@ data class ReceiptDetailState(
     val picking: Pair<String, LinePicker>? = null,
     val editor: LineEditor? = null,
     val totalsEditor: TotalsEditor? = null,
+    val storePicker: StorePicker? = null,
     val acceptDialog: AcceptDialog? = null,
     val isWithdrawing: Boolean = false,
     /** The line a confirmation is open for. */
@@ -143,6 +154,10 @@ sealed interface ReceiptDetailAction {
     data class OnTotalsChange(val editor: TotalsEditor) : ReceiptDetailAction
     data object OnDismissTotals : ReceiptDetailAction
     data object OnSaveTotals : ReceiptDetailAction
+    data object OnOpenStores : ReceiptDetailAction
+    data class OnStoreQueryChange(val query: String) : ReceiptDetailAction
+    data class OnPickStore(val name: String) : ReceiptDetailAction
+    data object OnDismissStores : ReceiptDetailAction
     data object OnAskAccept : ReceiptDetailAction
     data class OnAcceptNoteChange(val note: String) : ReceiptDetailAction
     data object OnDismissAccept : ReceiptDetailAction
@@ -324,6 +339,12 @@ class ReceiptDetailViewModel(
             is ReceiptDetailAction.OnTotalsChange -> _state.update { it.copy(totalsEditor = action.editor.copy(error = null)) }
             ReceiptDetailAction.OnDismissTotals -> _state.update { it.copy(totalsEditor = null) }
             ReceiptDetailAction.OnSaveTotals -> saveTotals()
+            ReceiptDetailAction.OnOpenStores -> openStores()
+            is ReceiptDetailAction.OnStoreQueryChange -> _state.update {
+                it.copy(storePicker = it.storePicker?.copy(query = action.query))
+            }
+            is ReceiptDetailAction.OnPickStore -> pickStore(action.name)
+            ReceiptDetailAction.OnDismissStores -> _state.update { it.copy(storePicker = null) }
             ReceiptDetailAction.OnAskAccept -> _state.update { state ->
                 val receipt = state.receipt
                 if (!state.canEdit || receipt == null || receipt.reconciliation != ReconciliationState.Unreconciled) {
@@ -538,6 +559,48 @@ class ReceiptDetailViewModel(
             }
         }
     }
+
+    /** Fetched on every open rather than cached, because corrections and new receipts change the list. */
+    private fun openStores() {
+        val state = _state.value
+        if (!state.canEdit || state.receipt == null) return
+        _state.update { it.copy(storePicker = StorePicker()) }
+        viewModelScope.launch {
+            val result = receipts.merchants()
+            _state.update {
+                it.copy(
+                    storePicker = it.storePicker?.copy(
+                        stores = (result as? Result.Success)?.data.orEmpty(),
+                        isLoading = false,
+                        loadFailed = result is Result.Error,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun pickStore(name: String) {
+        val state = _state.value
+        val before = state.receipt?.merchant ?: return
+        if (state.storePicker == null || !state.canEdit) return
+
+        _state.update { it.copy(storePicker = null) }
+        // The server ignores case too, so another spelling of the current store would change nothing.
+        if (name.lowercase(Locale.ROOT) == before.lowercase(Locale.ROOT)) return
+
+        showStore(name)
+        viewModelScope.launch {
+            when (val result = receipts.correctMerchant(receiptId, name)) {
+                is Result.Success -> _state.update { it.copy(receipt = result.data) }
+                is Result.Error -> {
+                    showStore(before)
+                    fail(result.error)
+                }
+            }
+        }
+    }
+
+    private fun showStore(name: String) = _state.update { it.copy(receipt = it.receipt?.copy(merchant = name)) }
 
     private fun accept() {
         val dialog = _state.value.acceptDialog ?: return

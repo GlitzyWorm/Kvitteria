@@ -47,6 +47,12 @@
     <string name="accept">Accept</string>
     <string name="withdraw_acceptance">Withdraw acceptance</string>
     <string name="edit_totals">Edit total and pant</string>
+    <string name="edit_store">Edit store</string>
+    <string name="store">Store</string>
+    <string name="search_stores">Search or type a name</string>
+    <string name="use_store">Use “%1$s”</string>
+    <string name="no_matching_stores">No stores match. Type a name.</string>
+    <string name="stores_failed">The stores couldn’t be loaded. You can still type a name.</string>
     <string name="grand_total">Grand total</string>
     <string name="pant_total">Pant</string>
     <string name="add_line">Add line</string>

@@ -24,6 +24,7 @@ import dev.jelshoj.kvitteria.core.domain.member.Permission
 import dev.jelshoj.kvitteria.core.domain.member.Role
 import dev.jelshoj.kvitteria.core.domain.receipt.LineCorrection
 import dev.jelshoj.kvitteria.core.domain.receipt.MealCoverage
+import dev.jelshoj.kvitteria.core.domain.receipt.Merchant
 import dev.jelshoj.kvitteria.core.domain.receipt.Page
 import dev.jelshoj.kvitteria.core.domain.receipt.Receipt
 import dev.jelshoj.kvitteria.core.domain.receipt.ReceiptLine
@@ -91,6 +92,10 @@ private class NoReceipts : ReceiptRepository {
     override suspend fun setCoverage(receiptId: String, days: Map<String, Int>): Result<List<MealCoverage>, ApiError> = error("unused")
 
     override suspend fun correctTotals(receiptId: String, grandTotal: java.math.BigDecimal?, pantTotal: java.math.BigDecimal?): Result<Receipt, ApiError> = error("unused")
+
+    override suspend fun correctMerchant(receiptId: String, name: String): Result<Receipt, ApiError> = error("unused")
+
+    override suspend fun merchants(): Result<List<Merchant>, ApiError> = error("unused")
 
     override suspend fun addLine(receiptId: String, line: dev.jelshoj.kvitteria.core.domain.receipt.NewLine): Result<ReceiptLine, ApiError> = error("unused")
 

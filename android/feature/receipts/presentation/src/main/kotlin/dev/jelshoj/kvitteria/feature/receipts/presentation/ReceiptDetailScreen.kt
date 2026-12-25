@@ -73,6 +73,8 @@ import dev.jelshoj.kvitteria.core.presentation.LoadingState
 import dev.jelshoj.kvitteria.core.presentation.MealPickerSheet
 import dev.jelshoj.kvitteria.core.presentation.ObserveAsEvents
 import dev.jelshoj.kvitteria.core.presentation.OnStart
+import dev.jelshoj.kvitteria.core.presentation.PickerSearch
+import dev.jelshoj.kvitteria.core.presentation.PickerSheet
 import dev.jelshoj.kvitteria.core.presentation.R as CoreR
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -159,6 +161,7 @@ fun ReceiptDetailScreen(
         }
     }
 
+    if (receipt != null) state.storePicker?.let { StorePickerSheet(it, receipt.merchant, onAction) }
     state.editor?.let { LineEditorDialog(it, state.canEdit, onAction) }
     state.totalsEditor?.let { TotalsEditorDialog(it, onAction) }
     state.acceptDialog?.let { AcceptDifferenceDialog(it, onAction) }
@@ -231,7 +234,17 @@ private fun Header(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(KvSpace.s3), modifier = Modifier.padding(bottom = KvSpace.s3)) {
         BasicText(DanishTime.date(receipt.purchaseDate).uppercase(), style = KvType.kicker.copy(fontSize = KvType.meta.fontSize))
-        KvHeading(receipt.merchant, style = KvType.h3)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            KvHeading(receipt.merchant, Modifier.weight(1f), style = KvType.h3)
+            if (canEdit) {
+                KvIconButton(
+                    PhosphorIcons.PencilSimple,
+                    stringResource(R.string.edit_store),
+                    { onAction(ReceiptDetailAction.OnOpenStores) },
+                    tint = KvColors.neutral400,
+                )
+            }
+        }
         val lines = pluralStringResource(R.plurals.line_count, receipt.lines.size, receipt.lines.size)
         BasicText(
             listOfNotNull(receipt.memberName, lines).joinToString(" · "),
@@ -492,6 +505,27 @@ private fun LineEditorDialog(editor: LineEditor, canEdit: Boolean, onAction: (Re
         )
         editor.error?.let { KvCallout(it.asString()) }
     }
+}
+
+@Composable
+private fun StorePickerSheet(picker: StorePicker, current: String, onAction: (ReceiptDetailAction) -> Unit) {
+    PickerSheet(
+        title = stringResource(R.string.store),
+        rows = storeRows(picker.stores, picker.query, stringResource(R.string.use_store, picker.query.trim())),
+        selected = current,
+        onPick = { onAction(ReceiptDetailAction.OnPickStore(it)) },
+        onDismiss = { onAction(ReceiptDetailAction.OnDismissStores) },
+        search = PickerSearch(
+            query = picker.query,
+            onQueryChange = { onAction(ReceiptDetailAction.OnStoreQueryChange(it)) },
+            label = stringResource(R.string.search_stores),
+            emptyLabel = when {
+                picker.isLoading -> ""
+                picker.loadFailed -> stringResource(R.string.stores_failed)
+                else -> stringResource(R.string.no_matching_stores)
+            },
+        ),
+    )
 }
 
 @Composable

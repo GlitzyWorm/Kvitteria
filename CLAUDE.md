@@ -321,11 +321,17 @@ A difference is accepted with `POST /receipts/{id}/accept-difference`, which sta
 saw (409 when the figures moved since). The acceptance is four nullable columns and holds only while the
 delta still equals `AcceptedDifference` exactly, so no write path has to clear it; a lapsed one stays in the
 row, is never sent, and comes back if edits restore that exact difference. `DELETE` withdraws it. Figures are
-corrected with `PATCH /receipts/{id}` (total and pant), `POST /receipts/{id}/lines` and `DELETE
+corrected with `PATCH /receipts/{id}` (total, pant and store), `POST /receipts/{id}/lines` and `DELETE
 /receipt-lines/{id}` (refused for the last line; clears orphaned meal coverage in a transaction), all
-`EditReceipts`. `Receipt` carries `AppUserId` and `MailboxId` copied from the intake row (the
-mailbox is `SetNull` on delete, the member `Restrict`), read at ingestion from the row rather than the
-in-memory record so a mailbox deleted mid-flight cannot violate the foreign key.
+`EditReceipts`. `Receipt` carries `AppUserId` and `MailboxId` copied from the intake row (the mailbox is
+`SetNull` on delete, the member `Restrict`), read at ingestion from the row rather than the in-memory record
+so a mailbox deleted mid-flight cannot violate the foreign key.
+
+**Correcting the store moves the receipt to another `Merchant` row; it never renames the row**, because every
+receipt from that store shares it. `Merchants.ResolveAsync` (`Features/Receipts`) finds the merchant by name or
+adds one without saving, and ingestion uses the same method. A race on a new name is a 409 from the unique
+index. `GET /merchants` lists only stores a receipt uses, most used first, so a misread store disappears from the
+app's picker once its last receipt is corrected, while its row stays.
 
 The two queue consumers derive from `QueueWorker<T>`, which owns the drain loop and the per-item
 `try`/`catch`, so the "one bad receipt must never kill a worker" rule is structural rather than
