@@ -205,8 +205,28 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3023,6 +3043,29 @@
           }
         }
       }
+    },
+    "/api/merchants": {
+      "get": {
+        "tags": [
+          "Backend"
+        ],
+        "operationId": "GetMerchants",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MerchantDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3845,6 +3888,22 @@
           }
         }
       },
+      "MerchantDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "OllamaModelsDto": {
         "required": [
           "models"
@@ -4136,7 +4195,8 @@
       "PatchReceiptDto": {
         "required": [
           "grandTotal",
-          "pantTotal"
+          "pantTotal",
+          "merchant"
         ],
         "type": "object",
         "properties": {
@@ -4157,6 +4217,12 @@
               "string"
             ],
             "format": "double"
+          },
+          "merchant": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -17,6 +17,7 @@ import dev.jelshoj.kvitteria.core.domain.map
 import dev.jelshoj.kvitteria.core.domain.onSuccess
 import dev.jelshoj.kvitteria.core.domain.receipt.LineCorrection
 import dev.jelshoj.kvitteria.core.domain.receipt.MealCoverage
+import dev.jelshoj.kvitteria.core.domain.receipt.Merchant
 import dev.jelshoj.kvitteria.core.domain.receipt.NewLine
 import dev.jelshoj.kvitteria.core.domain.receipt.Page
 import dev.jelshoj.kvitteria.core.domain.receipt.Receipt
@@ -89,13 +90,14 @@ class KtorReceiptRepository(private val api: ApiHttpClient) : ReceiptRepository 
         receiptId: String,
         grandTotal: BigDecimal?,
         pantTotal: BigDecimal?,
-    ): Result<Receipt, ApiError> =
-        safeCall<ReceiptDto> {
-            api.client.patch("/api/receipts/$receiptId") {
-                contentType(ContentType.Application.Json)
-                setBody(PatchReceiptDto(grandTotal, pantTotal))
-            }
-        }.map { it.toReceipt() }.onSuccess { cache[it.id] = it }
+    ): Result<Receipt, ApiError> = patchReceipt(receiptId, PatchReceiptDto(grandTotal, pantTotal, merchant = null))
+
+    override suspend fun correctMerchant(receiptId: String, name: String): Result<Receipt, ApiError> =
+        patchReceipt(receiptId, PatchReceiptDto(grandTotal = null, pantTotal = null, merchant = name))
+
+    override suspend fun merchants(): Result<List<Merchant>, ApiError> =
+        safeCall<List<MerchantDto>> { api.client.get("/api/merchants") }
+            .map { merchants -> merchants.map { it.toMerchant() } }
 
     override suspend fun addLine(receiptId: String, line: NewLine): Result<ReceiptLine, ApiError> =
         safeCall<ReceiptLineDto> {
@@ -161,6 +163,14 @@ class KtorReceiptRepository(private val api: ApiHttpClient) : ReceiptRepository 
 
     override suspend fun image(id: String): Result<ByteArray, ApiError> =
         safeCall<ByteArray> { api.client.get("/api/receipts/$id/image") }
+
+    private suspend fun patchReceipt(receiptId: String, body: PatchReceiptDto): Result<Receipt, ApiError> =
+        safeCall<ReceiptDto> {
+            api.client.patch("/api/receipts/$receiptId") {
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+        }.map { it.toReceipt() }.onSuccess { cache[it.id] = it }
 
     private suspend inline fun <reified B> putLine(route: String, body: B): Result<ReceiptLine, ApiError> =
         safeCall<ReceiptLineDto> {

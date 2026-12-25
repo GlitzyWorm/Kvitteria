@@ -25,6 +25,7 @@ import dev.jelshoj.kvitteria.core.domain.member.Permission
 import dev.jelshoj.kvitteria.core.domain.member.Role
 import dev.jelshoj.kvitteria.core.domain.receipt.LineCorrection
 import dev.jelshoj.kvitteria.core.domain.receipt.MealCoverage
+import dev.jelshoj.kvitteria.core.domain.receipt.Merchant
 import dev.jelshoj.kvitteria.core.domain.receipt.Page
 import dev.jelshoj.kvitteria.core.domain.receipt.Receipt
 import dev.jelshoj.kvitteria.core.domain.receipt.ReceiptLine
@@ -122,6 +123,23 @@ private class FakeReceipts : ReceiptRepository {
         totalsSent = grandTotal to pantTotal
         stored = stored.copy(grandTotal = grandTotal ?: stored.grandTotal, pantTotal = pantTotal ?: stored.pantTotal)
         return Result.Success(stored)
+    }
+
+    var merchantsResult: Result<List<Merchant>, ApiError> = Result.Success(listOf(Merchant("m1", "Netto"), Merchant("m2", "Bilka")))
+    var merchantFetches = 0
+    var storeError: ApiError? = null
+    val storesSent = mutableListOf<String>()
+
+    override suspend fun correctMerchant(receiptId: String, name: String): Result<Receipt, ApiError> {
+        storesSent += name
+        storeError?.let { return Result.Error(it) }
+        stored = stored.copy(merchant = name)
+        return Result.Success(stored)
+    }
+
+    override suspend fun merchants(): Result<List<Merchant>, ApiError> {
+        merchantFetches++
+        return merchantsResult
     }
 
     override suspend fun addLine(receiptId: String, line: NewLine): Result<ReceiptLine, ApiError> {
@@ -587,6 +605,107 @@ class ReceiptsViewModelsTest {
         assertThat(repository.totalsSent?.second).isEqualTo(BigDecimal("3.50"))
         assertThat(viewModel.state.value.totalsEditor).isNull()
         assertThat(viewModel.state.value.receipt?.pantTotal).isEqualTo(BigDecimal("3.50"))
+    }
+
+    @Test
+    fun `choosing a store closes the picker and shows it before the answer`() = runTest(dispatcher) {
+        val viewModel = detail()
+
+        viewModel.onAction(ReceiptDetailAction.OnOpenStores)
+        assertThat(viewModel.state.value.storePicker?.isLoading).isEqualTo(true)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.storePicker?.stores.orEmpty().map { it.name }).containsExactly("Netto", "Bilka")
+
+        viewModel.onAction(ReceiptDetailAction.OnPickStore("Bilka"))
+        assertThat(viewModel.state.value.storePicker).isNull()
+        assertThat(viewModel.state.value.receipt?.merchant).isEqualTo("Bilka")
+        assertThat(repository.storesSent).isEqualTo(emptyList())
+
+        advanceUntilIdle()
+        assertThat(repository.storesSent).containsExactly("Bilka")
+        assertThat(viewModel.state.value.receipt?.merchant).isEqualTo("Bilka")
+    }
+
+    @Test
+    fun `choosing the current store sends nothing`() = runTest(dispatcher) {
+        val viewModel = detail()
+
+        listOf("Netto", "netto").forEach { name ->
+            viewModel.onAction(ReceiptDetailAction.OnOpenStores)
+            advanceUntilIdle()
+            viewModel.onAction(ReceiptDetailAction.OnPickStore(name))
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.storePicker).isNull()
+        }
+
+        assertThat(repository.storesSent).isEqualTo(emptyList())
+        assertThat(viewModel.state.value.receipt?.merchant).isEqualTo("Netto")
+    }
+
+    @Test
+    fun `a store that fails to save rolls back with the server's message`() = runTest(dispatcher) {
+        repository.storeError = ApiError(DataError.Network.CONFLICT, "Try again.")
+        val viewModel = detail()
+
+        viewModel.messages.test {
+            viewModel.onAction(ReceiptDetailAction.OnOpenStores)
+            viewModel.onAction(ReceiptDetailAction.OnPickStore("Bilka"))
+            assertThat(viewModel.state.value.receipt?.merchant).isEqualTo("Bilka")
+
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.receipt?.merchant).isEqualTo("Netto")
+            assertThat(awaitItem()).isEqualTo(UiText.DynamicString("Try again."))
+        }
+    }
+
+    @Test
+    fun `stores that fail to load still leave a typed name to use`() = runTest(dispatcher) {
+        repository.merchantsResult = Result.Error(ApiError(DataError.Network.NO_INTERNET))
+        val viewModel = detail()
+
+        viewModel.onAction(ReceiptDetailAction.OnOpenStores)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.storePicker?.loadFailed).isEqualTo(true)
+
+        viewModel.onAction(ReceiptDetailAction.OnStoreQueryChange("Løvbjerg"))
+        assertThat(viewModel.state.value.storePicker?.query).isEqualTo("Løvbjerg")
+        viewModel.onAction(ReceiptDetailAction.OnPickStore("Løvbjerg"))
+        advanceUntilIdle()
+
+        assertThat(repository.storesSent).containsExactly("Løvbjerg")
+        assertThat(viewModel.state.value.receipt?.merchant).isEqualTo("Løvbjerg")
+    }
+
+    @Test
+    fun `dismissing the store picker changes nothing and the next open loads again`() = runTest(dispatcher) {
+        val viewModel = detail()
+
+        viewModel.onAction(ReceiptDetailAction.OnOpenStores)
+        viewModel.onAction(ReceiptDetailAction.OnStoreQueryChange("bil"))
+        viewModel.onAction(ReceiptDetailAction.OnDismissStores)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.storePicker).isNull()
+
+        viewModel.onAction(ReceiptDetailAction.OnOpenStores)
+        advanceUntilIdle()
+        assertThat(viewModel.state.value.storePicker?.query).isEqualTo("")
+        assertThat(repository.merchantFetches).isEqualTo(2)
+        assertThat(repository.storesSent).isEqualTo(emptyList())
+    }
+
+    @Test
+    fun `the store picker is not offered without EditReceipts`() = runTest(dispatcher) {
+        val sessions = FakeSessions().apply {
+            member.value = member.value!!.copy(permissions = setOf(Permission.CategorizeLines))
+        }
+        val viewModel = ReceiptDetailViewModel("r", repository, FakeTaxonomy(), FakeMembers(), sessions, counts)
+        advanceUntilIdle()
+
+        viewModel.onAction(ReceiptDetailAction.OnOpenStores)
+        advanceUntilIdle()
+
+        assertThat(viewModel.state.value.storePicker).isNull()
+        assertThat(repository.merchantFetches).isEqualTo(0)
     }
 
     @Test

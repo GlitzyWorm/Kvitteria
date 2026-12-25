@@ -47,6 +47,12 @@
     <string name="accept">Godkend</string>
     <string name="withdraw_acceptance">Træk godkendelsen tilbage</string>
     <string name="edit_totals">Ret total og pant</string>
+    <string name="edit_store">Ret butik</string>
+    <string name="store">Butik</string>
+    <string name="search_stores">Søg eller skriv et navn</string>
+    <string name="use_store">Brug “%1$s”</string>
+    <string name="no_matching_stores">Ingen butikker matcher. Skriv et navn.</string>
+    <string name="stores_failed">Butikkerne kunne ikke hentes. Du kan stadig skrive et navn.</string>
     <string name="grand_total">Samlet total</string>
     <string name="pant_total">Pant</string>
     <string name="add_line">Tilføj linje</string>

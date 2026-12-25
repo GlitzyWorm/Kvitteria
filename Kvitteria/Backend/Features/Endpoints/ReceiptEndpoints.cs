@@ -32,6 +32,7 @@ static class ReceiptEndpoints
 			app.MapInsightsEndpoints();
 			app.MapSystemEndpoints();
 			app.MapActivityEndpoints();
+			app.MapMerchantEndpoints();
 		}
 
 		private void MapReceiptGroupEndpoints()
@@ -199,6 +200,11 @@ static class ReceiptEndpoints
 
 			// PATCH /receipts/{id}
 			receiptGroup.MapPatch("/{id:guid}", async (Guid id, PatchReceiptDto patchDto, KvitteriaDbContext dbContext, CancellationToken ct) => {
+				            string? merchantName = patchDto.Merchant?.Trim();
+
+				            if (merchantName != null && (merchantName.Length == 0 || merchantName.Length > KvitteriaDbContext.MerchantNameMaxLength))
+					            return Results.Problem(statusCode:StatusCodes.Status400BadRequest, detail:$"The store name must not be blank and at most {KvitteriaDbContext.MerchantNameMaxLength} characters.");
+
 				            Receipt? receipt = await dbContext.Receipts.FirstOrDefaultAsync(r => r.Id == id, ct);
 
 				            if (receipt == null)
@@ -210,14 +216,22 @@ static class ReceiptEndpoints
 				            if (patchDto.PantTotal.HasValue)
 					            receipt.PantTotal = patchDto.PantTotal.Value;
 
-				            await dbContext.SaveChangesAsync(ct);
+				            // Moves this receipt to another merchant. The row is shared, so renaming it would change every
+				            // other receipt from that store.
+				            if (merchantName != null)
+					            receipt.MerchantId = (await Merchants.ResolveAsync(dbContext, merchantName, ct)).Id;
+
+				            if (!await dbContext.TrySaveChangesAsync(ct))
+					            return Results.Problem(statusCode:StatusCodes.Status409Conflict, detail:$"The store '{merchantName}' was created by someone else at the same time. Try again.");
 
 				            return Results.Ok(await LoadDtoAsync(dbContext, id, ct));
 			            })
 			            .WithName("PatchReceipt")
 			            .RequireAuthorization(PermissionPolicies.Name(Permission.EditReceipts))
 			            .Produces<ReceiptDto>()
-			            .ProducesProblem(StatusCodes.Status404NotFound);
+			            .ProducesProblem(StatusCodes.Status400BadRequest)
+			            .ProducesProblem(StatusCodes.Status404NotFound)
+			            .ProducesProblem(StatusCodes.Status409Conflict);
 
 			// POST /receipts/{id}/lines
 			receiptGroup.MapPost("/{id:guid}/lines", async (Guid id, CreateReceiptLineDto dto, KvitteriaDbContext dbContext, CancellationToken ct) => {

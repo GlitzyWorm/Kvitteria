@@ -38,6 +38,7 @@ public sealed class KvitteriaDbContext(DbContextOptions<KvitteriaDbContext> opti
 	private const int QuantityScale = 3;
 
 	private const int NameLength = 200;
+	public const int MerchantNameMaxLength = NameLength;
 	private const int RawNameLength = 300;
 	public const int RawNameMaxLength = RawNameLength;
 	public const int AcceptedNoteLength = 200;

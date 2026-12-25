@@ -12,6 +12,7 @@ import dev.jelshoj.kvitteria.core.data.serialization.ReceiptStatusSerializer
 import dev.jelshoj.kvitteria.core.data.serialization.ReconciliationStateSerializer
 import dev.jelshoj.kvitteria.core.domain.receipt.Acceptance
 import dev.jelshoj.kvitteria.core.domain.receipt.MealCoverage
+import dev.jelshoj.kvitteria.core.domain.receipt.Merchant
 import dev.jelshoj.kvitteria.core.domain.receipt.Page
 import dev.jelshoj.kvitteria.core.domain.receipt.Receipt
 import dev.jelshoj.kvitteria.core.domain.receipt.ReceiptLine
@@ -103,7 +104,13 @@ data class PatchReceiptLineDto(
 data class PatchReceiptDto(
     @Serializable(with = MoneySerializer::class) val grandTotal: BigDecimal?,
     @Serializable(with = MoneySerializer::class) val pantTotal: BigDecimal?,
+    val merchant: String?,
 )
+
+@Serializable
+data class MerchantDto(val id: String, val name: String)
+
+fun MerchantDto.toMerchant(): Merchant = Merchant(id, name)
 
 @Serializable
 data class CreateReceiptLineDto(

@@ -26,6 +26,7 @@ import dev.jelshoj.kvitteria.core.data.member.CurrentUserDto
 import dev.jelshoj.kvitteria.core.data.receipt.AcceptDifferenceDto
 import dev.jelshoj.kvitteria.core.data.receipt.CreateReceiptLineDto
 import dev.jelshoj.kvitteria.core.data.receipt.MealCoverageEntryDto
+import dev.jelshoj.kvitteria.core.data.receipt.MerchantDto
 import dev.jelshoj.kvitteria.core.data.receipt.PatchReceiptDto
 import dev.jelshoj.kvitteria.core.data.receipt.ReceiptAcceptanceDto
 import dev.jelshoj.kvitteria.core.data.receipt.PagedResultDto
@@ -95,6 +96,7 @@ class ContractTest {
         Model("ReceiptDto", ReceiptDto.serializer()),
         Model("ReceiptLineDto", ReceiptLineDto.serializer()),
         Model("ReceiptAcceptanceDto", ReceiptAcceptanceDto.serializer()),
+        Model("MerchantDto", MerchantDto.serializer()),
         sent("PatchReceiptDto", PatchReceiptDto.serializer()),
         sent("CreateReceiptLineDto", CreateReceiptLineDto.serializer()),
         sent("AcceptDifferenceDto", AcceptDifferenceDto.serializer()),
