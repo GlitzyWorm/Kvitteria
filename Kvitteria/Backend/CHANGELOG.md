@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/GlitzyWorm/Kvitteria/compare/backend-v1.5.0...backend-v1.6.0) (2026-12-25)
+
+
+### Features
+
+* correct a receipt's store ([#30](https://github.com/GlitzyWorm/Kvitteria/issues/30)) ([83e5d71](https://github.com/GlitzyWorm/Kvitteria/commit/83e5d71fbdaa2ccdd3ce3e2fbd2dcedc61032671))
+
 ## [1.5.0](https://github.com/GlitzyWorm/Kvitteria/compare/backend-v1.4.0...backend-v1.5.0) (2026-12-22)
 
 
